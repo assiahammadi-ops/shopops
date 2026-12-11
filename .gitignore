@@ -63,3 +63,5 @@ k8s/carts-backup.yaml
 
 # Keep Terraform provider lock file
 !.terraform.lock.hcl
+# ShopOps - Temporary SSM diagnostic files
+/ssm-*.json
