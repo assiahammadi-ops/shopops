@@ -41,4 +41,4 @@ To be completed using the actual observations.
 - Monitor Kubernetes workloads.
 - Configure readiness and liveness probes.
 - Test alerts regularly.
-- Validate deployments before production.q
+- Validate deployments before production.
