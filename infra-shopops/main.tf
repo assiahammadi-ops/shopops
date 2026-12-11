@@ -8,6 +8,10 @@ data "aws_availability_zones" "available" {
   state = "available"
 }
 
+# ==================================================
+# VPC
+# ==================================================
+
 resource "aws_vpc" "shopops" {
   cidr_block           = "10.0.0.0/16"
   enable_dns_support   = true
@@ -18,6 +22,10 @@ resource "aws_vpc" "shopops" {
   }
 }
 
+# ==================================================
+# Internet Gateway
+# ==================================================
+
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.shopops.id
 
@@ -25,6 +33,10 @@ resource "aws_internet_gateway" "igw" {
     Name = "shopops-igw"
   }
 }
+
+# ==================================================
+# Public Subnets
+# ==================================================
 
 resource "aws_subnet" "public" {
   count = 2
@@ -49,6 +61,10 @@ resource "aws_subnet" "public" {
   }
 }
 
+# ==================================================
+# Route Table
+# ==================================================
+
 resource "aws_route_table" "public" {
   vpc_id = aws_vpc.shopops.id
 
@@ -69,6 +85,10 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
+# ==================================================
+# Amazon ECR Repositories
+# ==================================================
+
 resource "aws_ecr_repository" "retail" {
   for_each = toset([
     "ui",
@@ -85,6 +105,10 @@ resource "aws_ecr_repository" "retail" {
     scan_on_push = true
   }
 }
+
+# ==================================================
+# DynamoDB - Shopping Carts
+# ==================================================
 
 resource "aws_dynamodb_table" "carts" {
   name         = "shopops-carts"
@@ -106,7 +130,22 @@ resource "aws_dynamodb_table" "carts" {
       type = "S"
     }
   }
+
+  attribute {
+    name = "customerId"
+    type = "S"
+  }
+
+  global_secondary_index {
+    name            = "idx_global_customerId"
+    hash_key        = "customerId"
+    projection_type = "ALL"
+  }
 }
+
+# ==================================================
+# DynamoDB - Incidents
+# ==================================================
 
 resource "aws_dynamodb_table" "incidents" {
   name         = "shopops-incidents"
@@ -118,6 +157,10 @@ resource "aws_dynamodb_table" "incidents" {
     type = "S"
   }
 }
+
+# ==================================================
+# Amazon EKS Cluster
+# ==================================================
 
 resource "aws_eks_cluster" "shopops" {
   name     = var.cluster_name
@@ -144,9 +187,12 @@ resource "aws_eks_cluster" "shopops" {
   }
 }
 
+# ==================================================
+# EC2 Launch Template
+# ==================================================
+
 resource "aws_launch_template" "workers" {
   name_prefix = "shopops-workers-"
-
   metadata_options {
     http_endpoint               = "enabled"
     http_tokens                 = "required"
@@ -162,6 +208,10 @@ resource "aws_launch_template" "workers" {
     }
   }
 }
+
+# ==================================================
+# EKS Managed Node Group
+# ==================================================
 
 resource "aws_eks_node_group" "workers" {
   cluster_name    = aws_eks_cluster.shopops.name
@@ -186,6 +236,10 @@ resource "aws_eks_node_group" "workers" {
     aws_route_table_association.public
   ]
 }
+
+# ==================================================
+# Amazon EBS CSI Driver
+# ==================================================
 
 resource "aws_eks_addon" "ebs" {
   cluster_name = aws_eks_cluster.shopops.name
