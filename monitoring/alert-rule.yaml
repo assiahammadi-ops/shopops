@@ -1,0 +1,31 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+
+metadata:
+  name: shopops-alerts
+  namespace: monitoring
+
+  labels:
+    release: monitoring
+
+spec:
+  groups:
+    - name: shopops.rules
+
+      rules:
+        - alert: ShopOpsCrashLoopBackOff
+
+          expr: |
+            kube_pod_container_status_waiting_reason{
+              namespace="retail",
+              reason="CrashLoopBackOff"
+            } > 0
+
+          for: 1m
+
+          labels:
+            severity: warning
+
+          annotations:
+            summary: "ShopOps container crash detected"
+            description: "A retail container is restarting repeatedly."

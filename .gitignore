@@ -17,7 +17,7 @@ dist
 ort-build
 
 Chart.lock
-**/charts/*.tgz
+/charts/*.tgz
 
 .nx/cache
 .nx/workspace-data
@@ -40,3 +40,26 @@ screenshots
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# ShopOps - Terraform generated files
+/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars.json
+backend.hcl
+crash.log
+
+# ShopOps - AWS credentials and sensitive files
+.aws/
+credentials
+*.pem
+*.key
+.env.*
+*.zip
+
+# ShopOps - Kubernetes backups
+k8s/carts-backup.yaml
+
+# Keep Terraform provider lock file
+!.terraform.lock.hcl
