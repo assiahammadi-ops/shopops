@@ -85,6 +85,37 @@ pipeline {
             }
         }
 
+        stage('Kubernetes Authentication') {
+            steps {
+                withCredentials([
+                    string(
+                        credentialsId: 'shopops-k8s-token',
+                        variable: 'K8S_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        aws eks update-kubeconfig \
+                            --name "$CLUSTER" \
+                            --region "$AWS_REGION"
+
+                        kubectl --token="$K8S_TOKEN" \
+                            get deployment ui -n retail
+
+                        kubectl --token="$K8S_TOKEN" \
+                            get pods -n retail
+
+                        kubectl --token="$K8S_TOKEN" \
+                            auth can-i patch deployment/ui \
+                            -n retail
+
+                        echo "Kubernetes authentication successful"
+                    '''
+                }
+            }
+        }
+
         stage('Deploy to Amazon EKS') {
             when {
                 expression {
@@ -94,17 +125,21 @@ pipeline {
 
             steps {
                 withCredentials([
-                    file(
-                        credentialsId: 'shopops-kubeconfig',
-                        variable: 'KUBECONFIG'
+                    string(
+                        credentialsId: 'shopops-k8s-token',
+                        variable: 'K8S_TOKEN'
                     )
                 ]) {
                     sh '''
-                        kubectl set image deployment/ui \
+                        set +x
+
+                        kubectl --token="$K8S_TOKEN" \
+                            set image deployment/ui \
                             ui="$ECR_REPO:$BUILD_NUMBER" \
                             -n retail
 
-                        kubectl rollout status deployment/ui \
+                        kubectl --token="$K8S_TOKEN" \
+                            rollout status deployment/ui \
                             -n retail \
                             --timeout=300s
                     '''
@@ -112,7 +147,6 @@ pipeline {
             }
         }
     }
-
     post {
         success {
             echo 'ShopOps pipeline successful'
