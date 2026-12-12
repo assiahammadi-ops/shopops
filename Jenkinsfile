@@ -1,6 +1,19 @@
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds()
+    }
+
+    parameters {
+        booleanParam(
+            name: 'DEPLOY_EKS',
+            defaultValue: false,
+            description: 'Deploy the image to Amazon EKS'
+        )
+    }
+
     triggers {
         githubPush()
     }
@@ -47,8 +60,14 @@ pipeline {
                     trivy image \
                         --severity HIGH,CRITICAL \
                         --exit-code 0 \
+                        --format table \
+                        --output trivy-report.txt \
                         "$ECR_REPO:$BUILD_NUMBER"
+
+                    cat trivy-report.txt
                 '''
+
+                archiveArtifacts artifacts: 'trivy-report.txt'
             }
         }
 
@@ -67,34 +86,44 @@ pipeline {
         }
 
         stage('Deploy to Amazon EKS') {
+            when {
+                expression {
+                    return params.DEPLOY_EKS
+                }
+            }
+
             steps {
-                sh '''
-                    aws eks update-kubeconfig \
-                        --name "$CLUSTER" \
-                        --region "$AWS_REGION"
+                withCredentials([
+                    file(
+                        credentialsId: 'shopops-kubeconfig',
+                        variable: 'KUBECONFIG'
+                    )
+                ]) {
+                    sh '''
+                        kubectl set image deployment/ui \
+                            ui="$ECR_REPO:$BUILD_NUMBER" \
+                            -n retail
 
-                    kubectl set image deployment/ui \
-                        ui="$ECR_REPO:$BUILD_NUMBER" \
-                        -n retail
-
-                    kubectl rollout status deployment/ui \
-                        -n retail \
-                        --timeout=300s
-                '''
+                        kubectl rollout status deployment/ui \
+                            -n retail \
+                            --timeout=300s
+                    '''
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'ShopOps deployment successful'
+            echo 'ShopOps pipeline successful'
         }
 
         failure {
-            echo 'ShopOps deployment failed'
+            echo 'ShopOps pipeline failed'
         }
 
         always {
+            sh 'docker logout "$ECR_REGISTRY" || true'
             deleteDir()
         }
     }
